@@ -1,4 +1,4 @@
-receivers:
+﻿receivers:
   otlp:
     protocols:
       grpc:
@@ -9,17 +9,21 @@ receivers:
 processors:
   memory_limiter:
     check_interval: 1s
-    limit_mib: 400
-    spike_limit_mib: 100
+    limit_mib: 512
+    spike_limit_mib: 128
   batch:
     timeout: 1s
-    send_batch_size: 100
+    send_batch_size: 1024
 
 exporters:
   debug:
-    verbosity: basic
+    verbosity: detailed
   otlp/tempo:
     endpoint: tempo:4317
+    tls:
+      insecure: true
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
     tls:
       insecure: true
 
@@ -28,4 +32,8 @@ service:
     traces:
       receivers: [otlp]
       processors: [memory_limiter, batch]
-      exporters: [debug, otlp/tempo]
+      exporters: [otlp/tempo, debug]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/loki, debug]

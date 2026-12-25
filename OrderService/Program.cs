@@ -1,6 +1,7 @@
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using System.Diagnostics;
+using OpenTelemetry.Logs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,15 @@ builder.Services.AddOpenTelemetry()
             opt.Endpoint = new Uri("http://localhost:4317");
         }));
 
+builder.Logging.AddOpenTelemetry(logging =>
+{
+    logging.IncludeFormattedMessage = true;
+    logging.IncludeScopes = true;
+    logging.SetResourceBuilder(
+        ResourceBuilder.CreateDefault().AddService("order-service")); // use "payment-service" in PaymentService
+    logging.AddOtlpExporter(); // sends to http://localhost:4317 by default
+});
+
 var app = builder.Build();
 
 app.MapPost("/orders", async (IHttpClientFactory httpClientFactory) =>
@@ -30,5 +40,6 @@ app.MapPost("/orders", async (IHttpClientFactory httpClientFactory) =>
 
     return Results.Ok(new { orderId, payment = paymentResult });
 });
-
+var orderId = Guid.NewGuid().ToString("N").Substring(0, 8);
+app.Logger.LogInformation("Processing order {OrderId} for customer tier {Tier}", orderId, "gold");
 app.Run("http://localhost:5001");

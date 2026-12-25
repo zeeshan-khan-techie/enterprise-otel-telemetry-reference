@@ -1,6 +1,7 @@
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using System.Diagnostics;
+using OpenTelemetry.Logs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +13,15 @@ builder.Services.AddOpenTelemetry()
         {
             opt.Endpoint = new Uri("http://localhost:4317");
         }));
+
+builder.Logging.AddOpenTelemetry(logging =>
+{
+    logging.IncludeFormattedMessage = true;
+    logging.IncludeScopes = true;
+    logging.SetResourceBuilder(
+        ResourceBuilder.CreateDefault().AddService("order-service")); // use "payment-service" in PaymentService
+    logging.AddOtlpExporter(); // sends to http://localhost:4317 by default
+});
 
 var app = builder.Build();
 
@@ -26,5 +36,5 @@ app.MapPost("/pay", async () =>
 
     return Results.Ok(new { status = "approved", transactionId = Guid.NewGuid() });
 });
-
+app.Logger.LogInformation("Payment approved for provider {Provider}", "stripe");
 app.Run("http://localhost:5002");
